@@ -1,0 +1,56 @@
+import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { RoomRepository } from '../../domain/repositories/room-repository.js';
+import type { Room } from '../../domain/entities/room.js';
+import { rooms, roomMembers } from '../database/schema.js';
+import { eq, and } from 'drizzle-orm';
+import { v4 as uuid } from 'uuid';
+
+export class DrizzleRoomRepository implements RoomRepository {
+  constructor(private db: PostgresJsDatabase<any>) {}
+
+  async findById(id: string): Promise<Room | null> {
+    const result = await this.db.select().from(rooms).where(eq(rooms.id, id));
+    return result[0] || null;
+  }
+
+  async findByUserId(userId: string): Promise<Room[]> {
+    const result = await this.db
+      .select({
+        id: rooms.id,
+        name: rooms.name,
+        type: rooms.type,
+        createdBy: rooms.createdBy,
+        createdAt: rooms.createdAt,
+      })
+      .from(rooms)
+      .innerJoin(roomMembers, eq(rooms.id, roomMembers.roomId))
+      .where(eq(roomMembers.userId, userId));
+    return result;
+  }
+
+  async create(data: { name: string; type: string; createdBy: string }): Promise<Room> {
+    const result = await this.db.insert(rooms).values({
+      id: uuid(),
+      name: data.name,
+      type: data.type as any,
+      createdBy: data.createdBy,
+    }).returning();
+    return result[0];
+  }
+
+  async addMember(roomId: string, userId: string): Promise<void> {
+    await this.db.insert(roomMembers).values({ roomId, userId });
+  }
+
+  async removeMember(roomId: string, userId: string): Promise<void> {
+    await this.db.delete(roomMembers)
+      .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+  }
+
+  async isMember(roomId: string, userId: string): Promise<boolean> {
+    const result = await this.db.select()
+      .from(roomMembers)
+      .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+    return result.length > 0;
+  }
+}

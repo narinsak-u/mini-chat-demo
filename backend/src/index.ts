@@ -19,8 +19,30 @@ app.get('/health', (_req, res) => {
 const userRepo = new DrizzleUserRepository(db);
 const authService = new JwtAuthService(env.JWT_SECRET);
 const authController = new AuthController(userRepo, authService);
-const authRouter = createAuthRoutes(authController);
-app.use('/auth', authRouter);
+app.use('/auth', createAuthRoutes(authController));
+
+// Rooms (protected)
+import { DrizzleRoomRepository } from './infrastructure/repositories/drizzle-room-repo.js';
+import { DrizzleMessageRepository } from './infrastructure/repositories/drizzle-message-repo.js';
+import { RoomController } from './presentation/controllers/room-controller.js';
+import { createRoomRoutes } from './presentation/routes/room.js';
+import { createAuthMiddleware } from './presentation/middlewares/auth-middleware.js';
+import { GetMessagesUseCase } from './application/usecases/message/get-messages.js';
+
+const authMiddleware = createAuthMiddleware(authService);
+const roomRepo = new DrizzleRoomRepository(db);
+const messageRepo = new DrizzleMessageRepository(db);
+const roomController = new RoomController(roomRepo);
+app.use('/rooms', authMiddleware, createRoomRoutes(roomController));
+
+// Messages route
+app.get('/rooms/:id/messages', authMiddleware, async (req, res, next) => {
+  try {
+    const useCase = new GetMessagesUseCase(messageRepo);
+    const messages = await useCase.execute(req.params.id as string);
+    res.json(messages);
+  } catch (err) { next(err); }
+});
 
 // Error handler (must be last)
 app.use(errorHandler);
