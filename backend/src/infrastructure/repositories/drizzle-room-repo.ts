@@ -5,55 +5,54 @@ import { rooms, roomMembers } from '../database/schema.js';
 import { eq, and } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 
-/** Drizzle (PostgreSQL) implementation of RoomRepository with membership management. */
-export class DrizzleRoomRepository implements RoomRepository {
-  constructor(private db: PostgresJsDatabase<any>) {}
+/** Create a Drizzle (PostgreSQL) RoomRepository with membership management. */
+export function createDrizzleRoomRepository(db: PostgresJsDatabase<any>): RoomRepository {
+  return {
+    async findById(id: string): Promise<Room | null> {
+      const result = await db.select().from(rooms).where(eq(rooms.id, id));
+      return result[0] || null;
+    },
 
-  async findById(id: string): Promise<Room | null> {
-    const result = await this.db.select().from(rooms).where(eq(rooms.id, id));
-    return result[0] || null;
-  }
+    /** JOIN rooms with room_members to find rooms the user belongs to. */
+    async findByUserId(userId: string): Promise<Room[]> {
+      return db
+        .select({
+          id: rooms.id,
+          name: rooms.name,
+          type: rooms.type,
+          createdBy: rooms.createdBy,
+          createdAt: rooms.createdAt,
+        })
+        .from(rooms)
+        .innerJoin(roomMembers, eq(rooms.id, roomMembers.roomId))
+        .where(eq(roomMembers.userId, userId));
+    },
 
-  /** JOIN rooms with room_members to find rooms the user belongs to. */
-  async findByUserId(userId: string): Promise<Room[]> {
-    const result = await this.db
-      .select({
-        id: rooms.id,
-        name: rooms.name,
-        type: rooms.type,
-        createdBy: rooms.createdBy,
-        createdAt: rooms.createdAt,
-      })
-      .from(rooms)
-      .innerJoin(roomMembers, eq(rooms.id, roomMembers.roomId))
-      .where(eq(roomMembers.userId, userId));
-    return result;
-  }
+    /** Create room with a manually generated UUID. */
+    async create(data: { name: string; type: string; createdBy: string }): Promise<Room> {
+      const result = await db.insert(rooms).values({
+        id: uuid(),
+        name: data.name,
+        type: data.type as any,
+        createdBy: data.createdBy,
+      }).returning();
+      return result[0];
+    },
 
-  /** Create room with a manually generated UUID. */
-  async create(data: { name: string; type: string; createdBy: string }): Promise<Room> {
-    const result = await this.db.insert(rooms).values({
-      id: uuid(),
-      name: data.name,
-      type: data.type as any,
-      createdBy: data.createdBy,
-    }).returning();
-    return result[0];
-  }
+    async addMember(roomId: string, userId: string): Promise<void> {
+      await db.insert(roomMembers).values({ roomId, userId });
+    },
 
-  async addMember(roomId: string, userId: string): Promise<void> {
-    await this.db.insert(roomMembers).values({ roomId, userId });
-  }
+    async removeMember(roomId: string, userId: string): Promise<void> {
+      await db.delete(roomMembers)
+        .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+    },
 
-  async removeMember(roomId: string, userId: string): Promise<void> {
-    await this.db.delete(roomMembers)
-      .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
-  }
-
-  async isMember(roomId: string, userId: string): Promise<boolean> {
-    const result = await this.db.select()
-      .from(roomMembers)
-      .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
-    return result.length > 0;
-  }
+    async isMember(roomId: string, userId: string): Promise<boolean> {
+      const result = await db.select()
+        .from(roomMembers)
+        .where(and(eq(roomMembers.roomId, roomId), eq(roomMembers.userId, userId)));
+      return result.length > 0;
+    },
+  };
 }

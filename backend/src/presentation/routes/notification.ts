@@ -1,10 +1,13 @@
 import { Router } from 'express';
-import type { NotificationController } from '../controllers/notification-controller.js';
+import type { Request, Response, NextFunction } from 'express';
 
 /** GET /notifications, PATCH /notifications/:id/read — all require auth. */
-export function createNotificationRoutes(controller: NotificationController) {
+export function createNotificationRoutes(handlers: {
+  listHandler: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+  markReadHandler: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+}) {
   const router = Router();
-  router.get('/', controller.listHandler);
-  router.patch('/:id/read', controller.markReadHandler);
+  router.get('/', handlers.listHandler);
+  router.patch('/:id/read', handlers.markReadHandler);
   return router;
 }

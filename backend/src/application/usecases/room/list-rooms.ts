@@ -4,10 +4,9 @@ import type { RoomRepository } from '../../../domain/repositories/room-repositor
  * List all rooms a user is a member of.
  * Used to populate the rooms sidebar/overview page.
  */
-export class ListRoomsUseCase {
-  constructor(private roomRepo: RoomRepository) {}
-
-  async execute(userId: string) {
-    return this.roomRepo.findByUserId(userId);
-  }
+export function listRooms(
+  roomRepo: RoomRepository,
+  userId: string,
+) {
+  return roomRepo.findByUserId(userId);
 }

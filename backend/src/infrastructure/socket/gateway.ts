@@ -10,7 +10,7 @@ import { createSocketAuthMiddleware } from './auth-middleware.js';
 const TYPING_TTL = 5;
 
 /**
- * Socket.io gateway — the central hub for real-time communication.
+ * Create the Socket.io gateway — the central hub for real-time communication.
  *
  * Connection flow:
  * 1. Client connects with JWT → socket auth middleware validates
@@ -18,110 +18,108 @@ const TYPING_TTL = 5;
  * 3. On message: publishes to RabbitMQ for async processing, broadcasts optimistically
  * 4. On disconnect: removes from online presence
  *
- * Event flow:
- *   send-message → RabbitMQ → Chat Worker → DB → (broadcast handled by gateway)
+ * Returns a SocketEmitter for workers to send events to connected clients.
  */
-export class SocketGateway implements SocketEmitter {
-  private io: Server;
+export function createSocketGateway(
+  httpServer: HttpServer,
+  authService: AuthService,
+  cache: CacheService,
+  publisher: EventPublisher,
+): SocketEmitter {
+  const io = new Server(httpServer, {
+    cors: { origin: '*', methods: ['GET', 'POST'] },
+  });
 
-  constructor(
-    httpServer: HttpServer,
-    authService: AuthService,
-    private cache: CacheService,
-    private publisher: EventPublisher,
-  ) {
-    this.io = new Server(httpServer, {
-      cors: { origin: '*', methods: ['GET', 'POST'] },
-    });
-    this.io.use(createSocketAuthMiddleware(authService));
-    this.io.on('connection', (socket) => this.handleConnection(socket));
-  }
+  io.use(createSocketAuthMiddleware(authService));
+  io.on('connection', (socket) => handleConnection(socket, cache, publisher, io));
 
-  /** Handle a new authenticated socket connection. */
-  private async handleConnection(socket: Socket) {
-    const userId = (socket as any).userId;
+  return {
+    emitToUser: (userId: string, event: string, data: any) => {
+      io.to(`user:${userId}`).emit(event, data);
+    },
+    emitToRoom: (roomId: string, event: string, data: any) => {
+      io.to(`room:${roomId}`).emit(event, data);
+    },
+  };
+}
 
-    // --- Presence ---
-    // Add to Redis set of online users, join private room for direct messages
-    await this.cache.sadd('online:users', userId);
-    await this.cache.set(`online:user:${userId}`, '1', 120);
-    socket.join(`user:${userId}`);
-    await this.broadcastOnlineUsers();
+/** Handle a new authenticated socket connection. */
+async function handleConnection(
+  socket: Socket,
+  cache: CacheService,
+  publisher: EventPublisher,
+  io: Server,
+) {
+  const userId = (socket as any).userId;
 
-    // --- Room subscription ---
-    socket.on('join-room', (roomId: string) => {
-      socket.join(`room:${roomId}`);
-    });
+  // ── Presence ──────────────────────────────────────────────
+  // Add to Redis set of online users, join private room for direct messages
+  await cache.sadd('online:users', userId);
+  await cache.set(`online:user:${userId}`, '1', 120);
+  socket.join(`user:${userId}`);
+  await broadcastOnlineUsers(cache, io);
 
-    socket.on('leave-room', (roomId: string) => {
-      socket.leave(`room:${roomId}`);
-    });
+  // ── Room subscription ─────────────────────────────────────
+  socket.on('join-room', (roomId: string) => {
+    socket.join(`room:${roomId}`);
+  });
+  socket.on('leave-room', (roomId: string) => {
+    socket.leave(`room:${roomId}`);
+  });
 
-    // --- Typing indicators (auto-expire via Redis TTL) ---
-    socket.on('typing', (roomId: string) => {
-      this.cache.set(`typing:room:${roomId}:${userId}`, '1', TYPING_TTL);
-      socket.to(`room:${roomId}`).emit('typing', { roomId, userId });
-    });
+  // ── Typing indicators (auto-expire via Redis TTL) ─────────
+  socket.on('typing', (roomId: string) => {
+    cache.set(`typing:room:${roomId}:${userId}`, '1', TYPING_TTL);
+    socket.to(`room:${roomId}`).emit('typing', { roomId, userId });
+  });
+  socket.on('stop-typing', (roomId: string) => {
+    cache.del(`typing:room:${roomId}:${userId}`);
+    socket.to(`room:${roomId}`).emit('stop-typing', { roomId, userId });
+  });
 
-    socket.on('stop-typing', (roomId: string) => {
-      this.cache.del(`typing:room:${roomId}:${userId}`);
-      socket.to(`room:${roomId}`).emit('stop-typing', { roomId, userId });
-    });
-
-    // --- Message sending (validated, then published to RabbitMQ) ---
-    socket.on('send-message', async (data: { roomId: string; content: string }) => {
-      try {
-        // Validate content before publishing
-        if (!data.content || typeof data.content !== 'string' || data.content.length < 1 || data.content.length > 5000) {
-          socket.emit('error', { message: 'Message must be 1-5000 characters' });
-          return;
-        }
-        // Generate the message ID here so the optimistic broadcast and persisted record share the same ID
-        const messagePayload = {
-          id: crypto.randomUUID(),
-          roomId: data.roomId,
-          senderId: userId,
-          content: data.content,
-          status: 'sending',
-          createdAt: new Date().toISOString(),
-        };
-        // Publish to RabbitMQ for async processing (chat worker persists to DB)
-        await this.publisher.publish('chat.send', messagePayload);
-        // Optimistically broadcast to room — UI updates immediately
-        this.io.to(`room:${data.roomId}`).emit('new-message', { ...messagePayload, status: 'sent' });
-      } catch (err) {
-        socket.emit('error', { message: 'Failed to send message' });
+  // ── Message sending ───────────────────────────────────────
+  socket.on('send-message', async (data: { roomId: string; content: string }) => {
+    try {
+      if (!data.content || typeof data.content !== 'string' || data.content.length < 1 || data.content.length > 5000) {
+        socket.emit('error', { message: 'Message must be 1-5000 characters' });
+        return;
       }
-    });
-
-    // --- Read receipts ---
-    socket.on('read-message', async (data: { roomId: string; messageId: string }) => {
-      socket.to(`room:${data.roomId}`).emit('message-read', {
-        messageId: data.messageId,
-        userId,
+      const messagePayload = {
+        id: crypto.randomUUID(),
         roomId: data.roomId,
-      });
+        senderId: userId,
+        content: data.content,
+        status: 'sending' as const,
+        createdAt: new Date().toISOString(),
+      };
+      // Publish to RabbitMQ for async processing (chat worker persists to DB)
+      await publisher.publish('chat.send', messagePayload);
+      // Optimistically broadcast to room — UI updates immediately
+      io.to(`room:${data.roomId}`).emit('new-message', { ...messagePayload, status: 'sent' });
+    } catch (err) {
+      socket.emit('error', { message: 'Failed to send message' });
+    }
+  });
+
+  // ── Read receipts ─────────────────────────────────────────
+  socket.on('read-message', async (data: { roomId: string; messageId: string }) => {
+    socket.to(`room:${data.roomId}`).emit('message-read', {
+      messageId: data.messageId,
+      userId,
+      roomId: data.roomId,
     });
+  });
 
-    // --- Cleanup on disconnect ---
-    socket.on('disconnect', async () => {
-      await this.cache.srem('online:users', userId);
-      await this.cache.del(`online:user:${userId}`);
-      await this.broadcastOnlineUsers();
-    });
-  }
+  // ── Cleanup on disconnect ─────────────────────────────────
+  socket.on('disconnect', async () => {
+    await cache.srem('online:users', userId);
+    await cache.del(`online:user:${userId}`);
+    await broadcastOnlineUsers(cache, io);
+  });
+}
 
-  /** Notify all connected clients of the current online user set. */
-  private async broadcastOnlineUsers(): Promise<void> {
-    const users = await this.cache.smembers('online:users');
-    this.io.emit('user-online', users);
-  }
-
-  emitToUser(userId: string, event: string, data: any): void {
-    this.io.to(`user:${userId}`).emit(event, data);
-  }
-
-  emitToRoom(roomId: string, event: string, data: any): void {
-    this.io.to(`room:${roomId}`).emit(event, data);
-  }
+/** Notify all connected clients of the current online user set. */
+async function broadcastOnlineUsers(cache: CacheService, io: Server) {
+  const users = await cache.smembers('online:users');
+  io.emit('user-online', users);
 }
