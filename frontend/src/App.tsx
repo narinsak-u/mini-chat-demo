@@ -1,39 +1,53 @@
-import { createBrowserRouter, RouterProvider, Navigate } from 'react-router';
+import { createBrowserRouter, RouterProvider, redirect } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from './pages/login';
 import { RegisterPage } from './pages/register';
 import { RoomsPage } from './pages/rooms';
 import { ChatPage } from './pages/chat';
-import { useAuthStore } from './stores/auth-store';
 
 const queryClient = new QueryClient();
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const isAuth = useAuthStore((s) => !!s.accessToken);
-  if (!isAuth) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+function getToken(): string | null {
+  return localStorage.getItem('accessToken');
 }
 
 const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+    loader: () => {
+      if (getToken()) return redirect('/rooms');
+      return null;
+    },
   },
   {
     path: '/register',
     element: <RegisterPage />,
+    loader: () => {
+      if (getToken()) return redirect('/rooms');
+      return null;
+    },
   },
   {
     path: '/rooms',
-    element: <ProtectedRoute><RoomsPage /></ProtectedRoute>,
+    loader: () => {
+      if (!getToken()) return redirect('/login');
+      return null;
+    },
+    element: <RoomsPage />,
   },
   {
     path: '/chat/:roomId',
-    element: <ProtectedRoute><ChatPage /></ProtectedRoute>,
+    loader: () => {
+      if (!getToken()) return redirect('/login');
+      return null;
+    },
+    element: <ChatPage />,
   },
   {
     path: '/',
-    element: <Navigate to="/rooms" replace />,
+    loader: () => redirect('/rooms'),
+    element: null,
   },
 ]);
 
