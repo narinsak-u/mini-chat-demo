@@ -51,6 +51,10 @@ export class SocketGateway implements SocketEmitter {
 
     socket.on('send-message', async (data: { roomId: string; content: string }) => {
       try {
+        if (!data.content || typeof data.content !== 'string' || data.content.length < 1 || data.content.length > 5000) {
+          socket.emit('error', { message: 'Message must be 1-5000 characters' });
+          return;
+        }
         const messagePayload = {
           id: crypto.randomUUID(),
           roomId: data.roomId,

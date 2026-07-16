@@ -14,6 +14,7 @@ export async function startChatWorker(
     try {
       const data = JSON.parse(msg.content.toString());
       const saved = await messageRepo.create({
+        id: data.id,
         roomId: data.roomId,
         senderId: data.senderId,
         content: data.content,

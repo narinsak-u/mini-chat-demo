@@ -45,13 +45,15 @@ const cache = new RedisCacheService();
 const publisher = new RabbitPublisher();
 const socketGateway = new SocketGateway(httpServer, authService, cache, publisher);
 
-// Auth routes
-const authController = new AuthController(userRepo, authService);
-app.use('/auth', createAuthRoutes(authController));
-
-// Protected routes
+// Middleware
 const authMiddleware = createAuthMiddleware(authService);
 const rateLimiter = createRateLimiter(cache);
+
+// Auth routes
+const authController = new AuthController(userRepo, authService);
+app.use('/auth', rateLimiter, createAuthRoutes(authController));
+
+// Protected routes
 const roomController = new RoomController(roomRepo);
 app.use('/rooms', authMiddleware, rateLimiter, createRoomRoutes(roomController));
 
