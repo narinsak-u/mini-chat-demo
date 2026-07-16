@@ -17,6 +17,13 @@ import { SocketGateway } from './infrastructure/socket/gateway.js';
 import { RedisCacheService } from './infrastructure/redis/redis-cache.js';
 import { RabbitPublisher } from './infrastructure/rabbitmq/publisher.js';
 import { getRabbitChannel } from './infrastructure/rabbitmq/connection.js';
+import { DrizzleNotificationRepository } from './infrastructure/repositories/drizzle-notification-repo.js';
+import { NotificationController } from './presentation/controllers/notification-controller.js';
+import { createNotificationRoutes } from './presentation/routes/notification.js';
+import { startChatWorker } from './infrastructure/workers/chat-worker.js';
+import { startNotificationWorker } from './infrastructure/workers/notification-worker.js';
+import { startDeadLetterWorker } from './infrastructure/workers/dead-letter-worker.js';
+import { createRateLimiter } from './presentation/middlewares/rate-limiter.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -44,8 +51,9 @@ app.use('/auth', createAuthRoutes(authController));
 
 // Protected routes
 const authMiddleware = createAuthMiddleware(authService);
+const rateLimiter = createRateLimiter(cache);
 const roomController = new RoomController(roomRepo);
-app.use('/rooms', authMiddleware, createRoomRoutes(roomController));
+app.use('/rooms', authMiddleware, rateLimiter, createRoomRoutes(roomController));
 
 // Messages route
 app.get('/rooms/:id/messages', authMiddleware, async (req, res, next) => {
@@ -55,6 +63,16 @@ app.get('/rooms/:id/messages', authMiddleware, async (req, res, next) => {
     res.json(messages);
   } catch (err) { next(err); }
 });
+
+// Notifications
+const notificationRepo = new DrizzleNotificationRepository(db);
+const notificationController = new NotificationController(notificationRepo);
+app.use('/notifications', authMiddleware, createNotificationRoutes(notificationController));
+
+// Start workers
+startChatWorker(messageRepo, cache, publisher);
+startNotificationWorker(notificationRepo, socketGateway);
+startDeadLetterWorker();
 
 // Error handler (must be last)
 app.use(errorHandler);
