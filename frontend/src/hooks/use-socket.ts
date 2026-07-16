@@ -1,0 +1,65 @@
+import { useEffect } from 'react';
+import { getSocket, disconnectSocket } from '../lib/socket';
+import { useChatStore } from '../stores/chat-store';
+import type { Message } from '../api/messages';
+
+export function useSocket(roomId?: string) {
+  const addMessage = useChatStore((s) => s.addMessage);
+  const setOnlineUsers = useChatStore((s) => s.setOnlineUsers);
+  const addTypingUser = useChatStore((s) => s.addTypingUser);
+  const removeTypingUser = useChatStore((s) => s.removeTypingUser);
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    socket.on('new-message', (msg: Message) => {
+      addMessage(msg.roomId, msg);
+    });
+    socket.on('user-online', (users: string[]) => {
+      setOnlineUsers(users);
+    });
+    socket.on('typing', ({ roomId: rid, userId }: { roomId: string; userId: string }) => {
+      addTypingUser(rid, userId);
+    });
+    socket.on('stop-typing', ({ roomId: rid, userId }: { roomId: string; userId: string }) => {
+      removeTypingUser(rid, userId);
+    });
+
+    return () => {
+      socket.off('new-message');
+      socket.off('user-online');
+      socket.off('typing');
+      socket.off('stop-typing');
+      disconnectSocket();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!roomId) return;
+    const socket = getSocket();
+    socket.emit('join-room', roomId);
+    return () => { socket.emit('leave-room', roomId); };
+  }, [roomId]);
+
+  const sendMessage = (content: string) => {
+    if (!roomId) return;
+    getSocket().emit('send-message', { roomId, content });
+  };
+
+  const sendTyping = () => {
+    if (!roomId) return;
+    getSocket().emit('typing', roomId);
+  };
+
+  const sendStopTyping = () => {
+    if (!roomId) return;
+    getSocket().emit('stop-typing', roomId);
+  };
+
+  const markRead = (messageId: string) => {
+    if (!roomId) return;
+    getSocket().emit('read-message', { roomId, messageId });
+  };
+
+  return { sendMessage, sendTyping, sendStopTyping, markRead };
+}
