@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
+import { createBrowserRouter, RouterProvider, Navigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LoginPage } from './pages/login';
 import { RegisterPage } from './pages/register';
@@ -14,18 +14,33 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+const router = createBrowserRouter([
+  {
+    path: '/login',
+    element: <LoginPage />,
+  },
+  {
+    path: '/register',
+    element: <RegisterPage />,
+  },
+  {
+    path: '/rooms',
+    element: <ProtectedRoute><RoomsPage /></ProtectedRoute>,
+  },
+  {
+    path: '/chat/:roomId',
+    element: <ProtectedRoute><ChatPage /></ProtectedRoute>,
+  },
+  {
+    path: '/',
+    element: <Navigate to="/rooms" replace />,
+  },
+]);
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
-          <Route path="/rooms" element={<ProtectedRoute><RoomsPage /></ProtectedRoute>} />
-          <Route path="/chat/:roomId" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
-          <Route path="/" element={<Navigate to="/rooms" replace />} />
-        </Routes>
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>
   );
 }
