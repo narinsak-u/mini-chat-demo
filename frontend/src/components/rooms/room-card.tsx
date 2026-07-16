@@ -1,5 +1,6 @@
 import type { Room } from '../../api/rooms';
 
+/** Clickable room card showing the room name and type. */
 export function RoomCard({ room, onClick }: { room: Room; onClick: () => void }) {
   return (
     <div

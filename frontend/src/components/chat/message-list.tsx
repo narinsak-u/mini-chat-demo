@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
 import { useChatStore } from '../../stores/chat-store';
+import type { Message } from '../../api/messages';
 
+const EMPTY: Message[] = [];
+
+/**
+ * Message list — renders messages for the active room.
+ * Subscribes to the Zustand chat store so new messages from socket events appear immediately.
+ * Auto-scrolls to the bottom when new messages arrive.
+ */
 export function MessageList({ roomId }: { roomId: string }) {
-  const messages = useChatStore((s) => s.messages[roomId] || []);
+  const messages = useChatStore((s) => s.messages[roomId] ?? EMPTY);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

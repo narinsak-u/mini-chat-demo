@@ -7,6 +7,18 @@ import { ChatPage } from './pages/chat';
 
 const queryClient = new QueryClient();
 
+/**
+ * App root — composes React Query provider with React Router's data router.
+ *
+ * Route loaders handle auth guards by reading from localStorage directly:
+ * - Auth pages (login/register): redirect to /rooms if already authenticated
+ * - Protected pages (rooms/chat): redirect to /login if not authenticated
+ * - Root `/`: redirect to /rooms
+ *
+ * This approach avoids the infinite re-render loop that can occur
+ * when using Zustand-backed `<Navigate>` components inside route elements.
+ */
+
 function getToken(): string | null {
   return localStorage.getItem('accessToken');
 }
@@ -47,7 +59,7 @@ const router = createBrowserRouter([
   {
     path: '/',
     loader: () => redirect('/rooms'),
-    element: null,
+    element: <div />,
   },
 ]);
 

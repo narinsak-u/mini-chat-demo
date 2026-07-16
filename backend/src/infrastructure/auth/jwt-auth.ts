@@ -3,6 +3,12 @@ import bcrypt from 'bcrypt';
 import type { AuthService, AuthTokens } from '../../application/interfaces/auth-service.js';
 import { env } from '../../config/env.js';
 
+/**
+ * JWT + bcrypt implementation of AuthService.
+ * - Passwords hashed with bcrypt (12 salt rounds)
+ * - Access tokens: short-lived (15 min)
+ * - Refresh tokens: long-lived (7 days)
+ */
 export class JwtAuthService implements AuthService {
   constructor(private secret: string) {}
 
@@ -25,6 +31,7 @@ export class JwtAuthService implements AuthService {
     try {
       return jwt.verify(token, this.secret) as { userId: string };
     } catch {
+      // Returns null for both expired and malformed tokens
       return null;
     }
   }

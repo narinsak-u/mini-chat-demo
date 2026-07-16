@@ -1,5 +1,6 @@
 import { api } from './client';
 
+/** A chat room the user is a member of. */
 export interface Room {
   id: string;
   name: string;
@@ -8,6 +9,7 @@ export interface Room {
   createdAt: string;
 }
 
+/** Rooms API — list, create, join, leave. */
 export const roomsApi = {
   list: () => api<Room[]>('/rooms'),
   create: (data: { name: string }) => api<Room>('/rooms', { method: 'POST', body: JSON.stringify(data) }),

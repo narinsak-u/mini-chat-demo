@@ -1,3 +1,16 @@
+/**
+ * ChatFlow — Backend entry point.
+ *
+ * Architecture layers wired here (bottom to top):
+ *   1. Infrastructure: PostgreSQL (Drizzle), Redis, RabbitMQ, Socket.io
+ *   2. Application: Use cases, DTOs, interfaces
+ *   3. Domain: Entities, repository contracts
+ *   4. Presentation: Express routes, controllers, middleware
+ *
+ * Dependency injection is manual — repositories and services are instantiated
+ * and passed to controllers/use cases at the composition root (this file).
+ */
+
 import express from 'express';
 import { createServer } from 'http';
 import { env } from './config/env.js';
@@ -16,7 +29,6 @@ import { GetMessagesUseCase } from './application/usecases/message/get-messages.
 import { SocketGateway } from './infrastructure/socket/gateway.js';
 import { RedisCacheService } from './infrastructure/redis/redis-cache.js';
 import { RabbitPublisher } from './infrastructure/rabbitmq/publisher.js';
-import { getRabbitChannel } from './infrastructure/rabbitmq/connection.js';
 import { DrizzleNotificationRepository } from './infrastructure/repositories/drizzle-notification-repo.js';
 import { NotificationController } from './presentation/controllers/notification-controller.js';
 import { createNotificationRoutes } from './presentation/routes/notification.js';
@@ -29,35 +41,44 @@ const app = express();
 const httpServer = createServer(app);
 app.use(express.json());
 
-// Health
+// ─── Health check ──────────────────────────────────────────────
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
-// Dependencies
+// ─── Infrastructure ────────────────────────────────────────────
+// Database repositories (Drizzle ORM → PostgreSQL)
 const userRepo = new DrizzleUserRepository(db);
 const roomRepo = new DrizzleRoomRepository(db);
 const messageRepo = new DrizzleMessageRepository(db);
+
+// Auth service (JWT + bcrypt)
 const authService = new JwtAuthService(env.JWT_SECRET);
 
-// Socket.io + infrastructure
+// Redis cache (presence, typing, rate limiting)
 const cache = new RedisCacheService();
+
+// RabbitMQ publisher (async message processing)
 const publisher = new RabbitPublisher();
+
+// Socket.io gateway (real-time communication)
 const socketGateway = new SocketGateway(httpServer, authService, cache, publisher);
 
-// Middleware
+// ─── Middleware ─────────────────────────────────────────────────
 const authMiddleware = createAuthMiddleware(authService);
 const rateLimiter = createRateLimiter(cache);
 
-// Auth routes
+// ─── Routes ────────────────────────────────────────────────────
+
+// Auth (public — rate limited)
 const authController = new AuthController(userRepo, authService);
 app.use('/auth', rateLimiter, createAuthRoutes(authController));
 
-// Protected routes
+// Rooms (protected — rate limited)
 const roomController = new RoomController(roomRepo);
 app.use('/rooms', authMiddleware, rateLimiter, createRoomRoutes(roomController));
 
-// Messages route
+// Room messages (protected)
 app.get('/rooms/:id/messages', authMiddleware, async (req, res, next) => {
   try {
     const useCase = new GetMessagesUseCase(messageRepo);
@@ -66,19 +87,20 @@ app.get('/rooms/:id/messages', authMiddleware, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// Notifications
+// Notifications (protected)
 const notificationRepo = new DrizzleNotificationRepository(db);
 const notificationController = new NotificationController(notificationRepo);
 app.use('/notifications', authMiddleware, createNotificationRoutes(notificationController));
 
-// Start workers
+// ─── Workers (RabbitMQ consumers) ──────────────────────────────
 startChatWorker(messageRepo, cache, publisher);
 startNotificationWorker(notificationRepo, socketGateway);
 startDeadLetterWorker();
 
-// Error handler (must be last)
+// ─── Error handler (must be last) ──────────────────────────────
 app.use(errorHandler);
 
+// ─── Start server ──────────────────────────────────────────────
 httpServer.listen(env.PORT, () => {
   console.log(`Server running on port ${env.PORT}`);
 });

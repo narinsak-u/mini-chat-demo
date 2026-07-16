@@ -1,3 +1,10 @@
+/**
+ * Base HTTP client for all API calls.
+ * - Automatically attaches JWT Bearer token from localStorage
+ * - Parses JSON responses
+ * - Throws on non-2xx with the server's error message
+ */
+
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
 export async function api<T = any>(path: string, options: RequestInit = {}): Promise<T> {

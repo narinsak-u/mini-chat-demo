@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Link, useNavigate } from 'react-router';
 
+/** Register form — validates locally, submits to /auth/register, navigates to /rooms on success. */
 export function RegisterForm() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');

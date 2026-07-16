@@ -6,6 +6,13 @@ import { MessageInput } from '../components/chat/message-input';
 import { TypingIndicator } from '../components/chat/typing-indicator';
 import { Button } from '../components/ui/button';
 
+/**
+ * Chat page — real-time messaging interface for a single room.
+ * - Connects to Socket.io on mount (joins the room)
+ * - Fetches message history via REST API on mount
+ * - New messages arrive via socket and are added to the Zustand store
+ * - Typing indicators shown via socket events
+ */
 export function ChatPage() {
   const { roomId } = useParams<{ roomId: string }>();
   const navigate = useNavigate();

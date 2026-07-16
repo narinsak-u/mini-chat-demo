@@ -1,5 +1,6 @@
 import { type ButtonHTMLAttributes } from 'react';
 
+/** Reusable styled button — primary blue by default, override className for variants. */
 export function Button({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button

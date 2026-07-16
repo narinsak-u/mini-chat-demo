@@ -1,3 +1,4 @@
+/** Simple CSS loading spinner — used while data is being fetched. */
 export function Spinner() {
   return (
     <div className="flex justify-center items-center p-4">

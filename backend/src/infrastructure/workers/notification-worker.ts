@@ -2,6 +2,14 @@ import { getRabbitChannel } from '../rabbitmq/connection.js';
 import type { NotificationRepository } from '../../domain/repositories/notification-repository.js';
 import type { SocketEmitter } from '../../application/interfaces/socket-emitter.js';
 
+/**
+ * Notification worker — consumes messages from the `notification.send` queue.
+ *
+ * For each notification:
+ * 1. Skips if no userId (acknowledges without action)
+ * 2. Persists notification to PostgreSQL
+ * 3. Sends it to the user in real-time via Socket.io
+ */
 export async function startNotificationWorker(
   notificationRepo: NotificationRepository,
   socketEmitter: SocketEmitter,

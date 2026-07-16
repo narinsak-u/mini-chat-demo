@@ -6,6 +6,10 @@ import { ListRoomsUseCase } from '../../application/usecases/room/list-rooms.js'
 import { validateCreateRoom } from '../validators/room.js';
 import type { RoomRepository } from '../../domain/repositories/room-repository.js';
 
+/**
+ * Room controller — handles room CRUD and membership.
+ * All routes require authentication (applied at the router level).
+ */
 export class RoomController {
   private create: CreateRoomUseCase;
   private join: JoinRoomUseCase;

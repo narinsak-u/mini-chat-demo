@@ -6,6 +6,10 @@ import { RoomList } from '../components/rooms/room-list';
 import { CreateRoomDialog } from '../components/rooms/create-room-dialog';
 import { Button } from '../components/ui/button';
 
+/**
+ * Rooms overview page — lists the user's rooms with options to create new ones or logout.
+ * Clicking a room navigates to the chat page for that room.
+ */
 export function RoomsPage() {
   const [showCreate, setShowCreate] = useState(false);
   const { data: rooms, isLoading } = useRooms();

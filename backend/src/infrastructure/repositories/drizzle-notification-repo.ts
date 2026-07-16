@@ -4,6 +4,7 @@ import type { Notification } from '../../domain/entities/notification.js';
 import { notifications } from '../database/schema.js';
 import { eq } from 'drizzle-orm';
 
+/** Drizzle (PostgreSQL) implementation of NotificationRepository. */
 export class DrizzleNotificationRepository implements NotificationRepository {
   constructor(private db: PostgresJsDatabase<any>) {}
 

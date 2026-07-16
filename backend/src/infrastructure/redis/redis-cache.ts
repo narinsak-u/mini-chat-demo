@@ -1,6 +1,14 @@
 import type { CacheService } from '../../application/interfaces/cache-service.js';
 import { redis } from './connection.js';
 
+/**
+ * Redis-backed CacheService implementation.
+ * Used for:
+ * - Online presence tracking (Redis sets with TTL)
+ * - Typing indicators (per-room, per-user, 5s TTL)
+ * - Rate limiting (sliding window counters)
+ * - Message cache invalidation
+ */
 export class RedisCacheService implements CacheService {
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
     if (ttlSeconds) {

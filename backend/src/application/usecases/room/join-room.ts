@@ -1,6 +1,10 @@
 import type { RoomRepository } from '../../../domain/repositories/room-repository.js';
 import { NotFoundError, ValidationError } from '../../../shared/errors.js';
 
+/**
+ * Add a user to a room's membership.
+ * Validates that the room exists and the user isn't already a member.
+ */
 export class JoinRoomUseCase {
   constructor(private roomRepo: RoomRepository) {}
 

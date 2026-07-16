@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { NotificationRepository } from '../../domain/repositories/notification-repository.js';
 
+/** Controller for listing and acknowledging user notifications. */
 export class NotificationController {
   constructor(private notificationRepo: NotificationRepository) {}
 

@@ -5,6 +5,7 @@ import { rooms, roomMembers } from '../database/schema.js';
 import { eq, and } from 'drizzle-orm';
 import { v4 as uuid } from 'uuid';
 
+/** Drizzle (PostgreSQL) implementation of RoomRepository with membership management. */
 export class DrizzleRoomRepository implements RoomRepository {
   constructor(private db: PostgresJsDatabase<any>) {}
 
@@ -13,6 +14,7 @@ export class DrizzleRoomRepository implements RoomRepository {
     return result[0] || null;
   }
 
+  /** JOIN rooms with room_members to find rooms the user belongs to. */
   async findByUserId(userId: string): Promise<Room[]> {
     const result = await this.db
       .select({
@@ -28,6 +30,7 @@ export class DrizzleRoomRepository implements RoomRepository {
     return result;
   }
 
+  /** Create room with a manually generated UUID. */
   async create(data: { name: string; type: string; createdBy: string }): Promise<Room> {
     const result = await this.db.insert(rooms).values({
       id: uuid(),

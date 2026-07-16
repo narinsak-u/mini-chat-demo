@@ -4,6 +4,7 @@ import type { User } from '../../domain/entities/user.js';
 import { users } from '../database/schema.js';
 import { eq } from 'drizzle-orm';
 
+/** Drizzle (PostgreSQL) implementation of UserRepository. */
 export class DrizzleUserRepository implements UserRepository {
   constructor(private db: PostgresJsDatabase<any>) {}
 

@@ -8,6 +8,11 @@ interface Props {
   onStopTyping: () => void;
 }
 
+/**
+ * Message input bar with send button and typing indicator.
+ * - Emits `typing` on input change (debounced: clears after 2s of inactivity via `stop-typing`)
+ * - Emits `send-message` on submit
+ */
 export function MessageInput({ onSend, onTyping, onStopTyping }: Props) {
   const [text, setText] = useState('');
   const typingTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);

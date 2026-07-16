@@ -6,6 +6,11 @@ import { validateRegister, validateLogin } from '../validators/auth.js';
 import type { AuthService } from '../../application/interfaces/auth-service.js';
 import type { UserRepository } from '../../domain/repositories/user-repository.js';
 
+/**
+ * Auth controller — handles registration, login, and token refresh.
+ * Routes validation → use case execution → JSON response.
+ * Errors are passed to the error handler middleware via `next(err)`.
+ */
 export class AuthController {
   private register: RegisterUseCase;
   private login: LoginUseCase;

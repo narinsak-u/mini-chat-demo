@@ -1,9 +1,15 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { CacheService } from '../../application/interfaces/cache-service.js';
 
-const RATE_LIMIT_WINDOW = 60;
-const RATE_LIMIT_MAX = 30;
+const RATE_LIMIT_WINDOW = 60; // seconds
+const RATE_LIMIT_MAX = 30;    // max requests per window
 
+/**
+ * Redis-backed rate limiter middleware.
+ * - Authenticated requests are keyed by userId
+ * - Unauthenticated requests are keyed by IP address
+ * - Returns 429 when the limit is exceeded
+ */
 export function createRateLimiter(cache: CacheService) {
   return async (req: Request, res: Response, next: NextFunction) => {
     const userId = (req as any).userId || req.ip;

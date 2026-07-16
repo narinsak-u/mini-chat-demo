@@ -7,6 +7,11 @@ interface User {
   avatar: string | null;
 }
 
+/**
+ * Auth store — persists tokens to localStorage and provides auth state.
+ * Currently unused in favor of direct localStorage access in loaders/hooks.
+ * Kept for potential future use.
+ */
 interface AuthStore {
   user: User | null;
   accessToken: string | null;

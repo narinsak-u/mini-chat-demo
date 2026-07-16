@@ -1,29 +1,44 @@
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
-import { useAuthStore } from '../stores/auth-store';
 import { useNavigate } from 'react-router';
 
-export function useLogin() {
-  const setAuth = useAuthStore((s) => s.setAuth);
-  return useMutation({
-    mutationFn: authApi.login,
-    onSuccess: (data) => setAuth(data.user, data.accessToken, data.refreshToken),
-  });
-}
+/**
+ * Auth hooks — wrap API calls with React Query mutations.
+ * On success, tokens are saved to localStorage (React Router loaders read from there).
+ */
 
-export function useRegister() {
-  const setAuth = useAuthStore((s) => s.setAuth);
-  return useMutation({
-    mutationFn: authApi.register,
-    onSuccess: (data) => setAuth(data.user, data.accessToken, data.refreshToken),
-  });
-}
-
+/** Log out: clear tokens and redirect to login. */
 export function useLogout() {
-  const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   return () => {
-    logout();
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
     navigate('/login');
   };
+}
+
+/** Log in: POST /auth/login → save tokens → navigate to rooms. */
+export function useLogin() {
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: authApi.login,
+    onSuccess: (data) => {
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.setItem('refreshToken', data.refreshToken);
+      navigate('/rooms');
+    },
+  });
+}
+
+/** Register: POST /auth/register → save tokens → navigate to rooms. */
+export function useRegister() {
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: authApi.register,
+    onSuccess: (data) => {
+      localStorage.setItem('accessToken', data.accessToken);
+      localStorage.setItem('refreshToken', data.refreshToken);
+      navigate('/rooms');
+    },
+  });
 }

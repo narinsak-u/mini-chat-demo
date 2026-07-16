@@ -1,6 +1,11 @@
 import type { Request, Response, NextFunction } from 'express';
 import type { AuthService } from '../../application/interfaces/auth-service.js';
 
+/**
+ * Express middleware that validates JWT Bearer tokens.
+ * On success, sets `req.userId` for downstream handlers.
+ * On failure, returns 401 JSON error.
+ */
 export function createAuthMiddleware(authService: AuthService) {
   return (req: Request, res: Response, next: NextFunction) => {
     const header = req.headers.authorization;

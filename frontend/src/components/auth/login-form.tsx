@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Link, useNavigate } from 'react-router';
 
+/** Login form — validates locally, submits to /auth/login, navigates to /rooms on success. */
 export function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

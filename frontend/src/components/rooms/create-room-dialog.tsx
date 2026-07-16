@@ -7,6 +7,7 @@ interface Props {
   onClose: () => void;
 }
 
+/** Modal dialog for creating a new chat room. */
 export function CreateRoomDialog({ onClose }: Props) {
   const [name, setName] = useState('');
   const create = useCreateRoom();

@@ -1,5 +1,6 @@
 import { type InputHTMLAttributes } from 'react';
 
+/** Reusable styled input field. */
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
